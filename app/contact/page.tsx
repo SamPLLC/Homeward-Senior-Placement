@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from 'react';
 
-const CONTACT_EMAIL = 'homewardseniors@gmail.com';
-const NEXT_URL = 'https://homewardseniors.com/contact?sent=1';
+const CONTACT_PHONE_DISPLAY = '(248) 996-4637';
 
 export default function Contact() {
   const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -15,28 +16,43 @@ export default function Contact() {
     }
   }, []);
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
     const form = e.currentTarget;
-    const nameInput = form.elements.namedItem('name') as HTMLInputElement;
-    const phoneInput = form.elements.namedItem('phone') as HTMLInputElement;
-    const visitorEmailInput = form.querySelector('#email') as HTMLInputElement;
-    const submittedVisitorEmail = form.elements.namedItem('visitor_email') as HTMLInputElement;
-    const messageInput = form.elements.namedItem('message') as HTMLTextAreaElement;
-    const emailInput = form.elements.namedItem('email') as HTMLInputElement;
-    const subjectInput = form.elements.namedItem('_subject') as HTMLInputElement;
+    const name = String(new FormData(form).get('name') || '').trim();
+    const phone = String(new FormData(form).get('phone') || '').trim();
+    const email = String((form.querySelector('#email') as HTMLInputElement | null)?.value || '').trim();
+    const message = String(new FormData(form).get('message') || '').trim();
 
-    const phone = phoneInput.value.trim();
-    const visitorEmail = visitorEmailInput.value.trim();
-    const name = nameInput.value.trim() || 'Phone inquiry';
-    const message = messageInput.value.trim() || `Please call me at ${phone}.`;
+    if (!phone) {
+      setError('Enter a phone number so we can call you back.');
+      return;
+    }
 
-    nameInput.value = name;
-    messageInput.value = visitorEmail
-      ? message
-      : `${message}\n\nNo email was provided. Please call ${phone}.`;
-    submittedVisitorEmail.value = visitorEmail || 'Not provided';
-    emailInput.value = visitorEmail || CONTACT_EMAIL;
-    subjectInput.value = `New Homeward contact from ${name} (${phone})`;
+    setSending(true);
+    setError('');
+
+    try {
+      const response = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ name, phone, email, message }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.success) {
+        setError(
+          data.error ||
+            `We could not send that. Call ${CONTACT_PHONE_DISPLAY} and we will help you.`,
+        );
+        return;
+      }
+      setSent(true);
+      form.reset();
+    } catch {
+      setError(`We could not send that. Call ${CONTACT_PHONE_DISPLAY} and we will help you.`);
+    } finally {
+      setSending(false);
+    }
   };
 
   if (sent) {
@@ -83,18 +99,15 @@ export default function Contact() {
         {/* Contact Form */}
         <div className="bg-white p-8 rounded-lg shadow-md">
           <h2 className="text-2xl font-semibold text-gray-900 mb-6">Send Us a Message</h2>
-          <form
-            action={`https://formsubmit.co/${CONTACT_EMAIL}`}
-            method="POST"
-            onSubmit={handleSubmit}
-            className="space-y-6"
-          >
-            <input type="hidden" name="_captcha" value="false" />
-            <input type="hidden" name="_template" value="table" />
-            <input type="hidden" name="_next" value={NEXT_URL} />
-            <input type="hidden" name="_subject" value="New Homeward contact" />
-            <input type="hidden" name="email" value={CONTACT_EMAIL} />
-            <input type="hidden" name="visitor_email" value="Not provided" />
+          {error && (
+            <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
+              <p className="text-red-800 text-sm">{error}</p>
+              <a className="mt-2 inline-block text-blue-900 underline underline-offset-4" href="tel:2489964637">
+                Call {CONTACT_PHONE_DISPLAY}
+              </a>
+            </div>
+          )}
+          <form onSubmit={handleSubmit} className="space-y-6">
             <div>
               <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-2">
                 Full Name
@@ -152,9 +165,10 @@ export default function Contact() {
 
             <button
               type="submit"
-              className="w-full bg-blue-900 text-white py-3 rounded-lg text-lg font-semibold hover:bg-blue-800 transition-colors duration-200"
+              disabled={sending}
+              className="w-full bg-blue-900 text-white py-3 rounded-lg text-lg font-semibold hover:bg-blue-800 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              Send Message
+              {sending ? 'Sending...' : 'Send Message'}
             </button>
           </form>
         </div>

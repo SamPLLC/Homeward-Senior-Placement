@@ -25,7 +25,7 @@ async function sendWithWeb3Forms({
     body: JSON.stringify({
       access_key: accessKey,
       name,
-      email: email || 'not-provided@homewardseniors.com',
+      email: email || CONTACT_EMAIL,
       phone,
       message,
       subject: `New Homeward contact from ${name}`,
@@ -96,28 +96,48 @@ export async function POST(request: NextRequest) {
     const phone = String(body.phone || '').trim();
     const message = String(body.message || '').trim();
 
-    if (!name || !phone || !message) {
+    if (!phone) {
       return NextResponse.json(
-        { error: 'Name, phone, and message are required' },
+        { error: 'Enter a phone number so we can call you back.' },
         { status: 400 }
       );
     }
+
+    const submissionName = name || 'Phone inquiry';
+    const submissionMessage = email
+      ? message || `Please call me at ${phone}.`
+      : `${message || `Please call me at ${phone}.`}\n\nNo email was provided. Please call ${phone}.`;
 
     const resendKey = process.env.RESEND_API_KEY;
     const web3formsKey = process.env.WEB3FORMS_ACCESS_KEY;
 
     if (resendKey?.startsWith('re_')) {
-      const data = await sendWithResend({ name, email, phone, message, apiKey: resendKey });
+      const data = await sendWithResend({
+        name: submissionName,
+        email,
+        phone,
+        message: submissionMessage,
+        apiKey: resendKey,
+      });
       return NextResponse.json({ success: true, provider: 'resend', id: data?.id }, { status: 200 });
     }
 
     if (web3formsKey) {
-      const data = await sendWithWeb3Forms({ name, email, phone, message, accessKey: web3formsKey });
+      const data = await sendWithWeb3Forms({
+        name: submissionName,
+        email,
+        phone,
+        message: submissionMessage,
+        accessKey: web3formsKey,
+      });
       return NextResponse.json({ success: true, provider: 'web3forms', id: data?.message }, { status: 200 });
     }
 
     return NextResponse.json(
-      { error: 'Email service is not configured on the server.' },
+      {
+        error:
+          'The form service is down right now. Call (248) 996-4637 and we will help you.',
+      },
       { status: 503 }
     );
   } catch (error) {
