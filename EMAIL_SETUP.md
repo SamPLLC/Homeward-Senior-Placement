@@ -1,10 +1,10 @@
 # Email Setup Instructions
 
-The contact form sends submissions to `homewardseniors@gmail.com`.
+The contact form on `/contact` sends submissions straight from the visitor's browser to **Formspree** (form `manrlanz`, `https://formspree.io/f/manrlanz`). No setup is needed on Vercel.
 
-By default it uses **FormSubmit** (no extra setup on Vercel). The first time someone submits the form, FormSubmit will email you a one-time activation link — click it to start receiving messages.
+Formspree delivers each submission to the email address set on that form, and keeps a copy in the dashboard at https://formspree.io/forms.
 
-For a more professional setup later, you can switch to **Resend**:
+The steps below are for **Resend**, which is only used by the `/api/contact` route. The contact page does not call that route today:
 
 ## 1. Get a Resend API Key
 
@@ -37,6 +37,6 @@ For production use, you'll want to verify your domain in Resend to send from you
 
 ## Testing
 
-Once set up, test the contact form and you should receive emails at `homewardseniors@gmail.com`.
+Send a message from `/contact`. It should show the thank-you screen and appear in the Formspree dashboard and inbox.
 
 

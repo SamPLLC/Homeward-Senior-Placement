@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 
 const CONTACT_PHONE_DISPLAY = '(248) 996-4637';
+const FORMSPREE_ENDPOINT = 'https://formspree.io/f/manrlanz';
 
 export default function Contact() {
   const [sent, setSent] = useState(false);
@@ -33,17 +34,20 @@ export default function Contact() {
     setError('');
 
     try {
-      const response = await fetch('/api/contact', {
+      const response = await fetch(FORMSPREE_ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ name, phone, email, message }),
+        body: JSON.stringify({
+          ...(name ? { name } : {}),
+          phone,
+          ...(email ? { email } : {}),
+          ...(message ? { message } : {}),
+          _subject: `New Homeward contact from ${name || phone}`,
+        }),
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok || !data.success) {
-        setError(
-          data.error ||
-            `We could not send that. Call ${CONTACT_PHONE_DISPLAY} and we will help you.`,
-        );
+      if (!response.ok || !data.ok) {
+        setError(`We could not send that. Call ${CONTACT_PHONE_DISPLAY} and we will help you.`);
         return;
       }
       setSent(true);
