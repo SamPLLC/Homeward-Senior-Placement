@@ -20,11 +20,17 @@ export default function Contact() {
     const phone = String(formData.get('phone') || '').trim();
     const message = String(formData.get('message') || '').trim();
 
-    if (!name || !phone || !message) {
+    if (!phone) {
       setStatus('ERROR');
       setIsLoading(false);
       return;
     }
+
+    const submissionName = name || 'Phone inquiry';
+    const submissionMessage = message || `Please call me at ${phone}.`;
+    // FormSubmit rejects an empty or undeliverable email. This domain has no mailbox,
+    // so a phone-only request uses the business inbox and says no visitor email was given.
+    const replyTo = email || CONTACT_EMAIL;
 
     try {
       const response = await fetch(`https://formsubmit.co/ajax/${CONTACT_EMAIL}`, {
@@ -34,11 +40,15 @@ export default function Contact() {
           Accept: 'application/json',
         },
         body: JSON.stringify({
-          name,
-          email: email || 'not-provided@homewardseniors.com',
+          name: submissionName,
+          email: replyTo,
           phone,
-          message,
-          _subject: `New Homeward contact from ${name}`,
+          message: email
+            ? submissionMessage
+            : `${submissionMessage}\n\nNo email was provided. Please call ${phone}.`,
+          visitor_email: email || 'Not provided',
+          _replyto: replyTo,
+          _subject: `New Homeward contact from ${submissionName} (${phone})`,
           _template: 'table',
           _captcha: 'false',
         }),
@@ -126,7 +136,7 @@ export default function Contact() {
         <h1 className="text-4xl font-bold text-gray-900 mb-4">Contact Us</h1>
         <p className="text-xl text-gray-600 max-w-3xl mx-auto">
           Ready to find the perfect senior living arrangement? We&apos;re a Farmington Hills,
-          Michigan advisor serving families across Southeast Michigan. Get in touch today for a free consultation.
+          Michigan advisor serving families across Southeast Michigan. A phone number is enough to reach us.
         </p>
       </div>
 
@@ -142,13 +152,13 @@ export default function Contact() {
           <form onSubmit={handleSubmit} className="space-y-6">
             <div>
               <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-2">
-                Full Name *
+                Full Name
               </label>
               <input
                 type="text"
                 id="name"
                 name="name"
-                required
+                autoComplete="name"
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 placeholder="Your full name"
               />
@@ -179,18 +189,17 @@ export default function Contact() {
                 name="email"
                 autoComplete="email"
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                placeholder=""
+                placeholder="Optional"
               />
             </div>
 
             <div>
               <label htmlFor="message" className="block text-sm font-medium text-gray-700 mb-2">
-                Message *
+                Message
               </label>
               <textarea
                 id="message"
                 name="message"
-                required
                 rows={5}
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 placeholder="Tell us about your needs, timeline, and any questions you have..."
