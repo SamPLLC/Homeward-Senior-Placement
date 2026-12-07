@@ -1,107 +1,45 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 const CONTACT_EMAIL = 'homewardseniors@gmail.com';
+const NEXT_URL = 'https://homewardseniors.com/contact?sent=1';
 
 export default function Contact() {
-  const [status, setStatus] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const [sent, setSent] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setIsLoading(true);
-    setStatus('');
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('sent') === '1') {
+      setSent(true);
+    }
+  }, []);
 
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     const form = e.currentTarget;
-    const formData = new FormData(form);
-    const name = String(formData.get('name') || '').trim();
-    const email = String(formData.get('email') || '').trim();
-    const phone = String(formData.get('phone') || '').trim();
-    const message = String(formData.get('message') || '').trim();
+    const nameInput = form.elements.namedItem('name') as HTMLInputElement;
+    const phoneInput = form.elements.namedItem('phone') as HTMLInputElement;
+    const visitorEmailInput = form.querySelector('#email') as HTMLInputElement;
+    const submittedVisitorEmail = form.elements.namedItem('visitor_email') as HTMLInputElement;
+    const messageInput = form.elements.namedItem('message') as HTMLTextAreaElement;
+    const emailInput = form.elements.namedItem('email') as HTMLInputElement;
+    const subjectInput = form.elements.namedItem('_subject') as HTMLInputElement;
 
-    if (!phone) {
-      setStatus('ERROR');
-      setIsLoading(false);
-      return;
-    }
+    const phone = phoneInput.value.trim();
+    const visitorEmail = visitorEmailInput.value.trim();
+    const name = nameInput.value.trim() || 'Phone inquiry';
+    const message = messageInput.value.trim() || `Please call me at ${phone}.`;
 
-    const submissionName = name || 'Phone inquiry';
-    const submissionMessage = message || `Please call me at ${phone}.`;
-    // FormSubmit rejects an empty or undeliverable email. This domain has no mailbox,
-    // so a phone-only request uses the business inbox and says no visitor email was given.
-    const replyTo = email || CONTACT_EMAIL;
-
-    try {
-      const response = await fetch(`https://formsubmit.co/ajax/${CONTACT_EMAIL}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify({
-          name: submissionName,
-          email: replyTo,
-          phone,
-          message: email
-            ? submissionMessage
-            : `${submissionMessage}\n\nNo email was provided. Please call ${phone}.`,
-          visitor_email: email || 'Not provided',
-          _replyto: replyTo,
-          _subject: `New Homeward contact from ${submissionName} (${phone})`,
-          _template: 'table',
-          _captcha: 'false',
-        }),
-      });
-
-      const data = await response.json();
-
-      if (data.success === 'true' || data.success === true) {
-        setStatus('SUCCESS');
-        form.reset();
-      } else if (String(data.message || '').toLowerCase().includes('activation')) {
-        setStatus('ACTIVATION');
-        form.reset();
-      } else {
-        throw new Error(data.message || 'Failed to send message');
-      }
-    } catch (error) {
-      setStatus('ERROR');
-      console.error('Form submission error:', error);
-    } finally {
-      setIsLoading(false);
-    }
+    nameInput.value = name;
+    messageInput.value = visitorEmail
+      ? message
+      : `${message}\n\nNo email was provided. Please call ${phone}.`;
+    submittedVisitorEmail.value = visitorEmail || 'Not provided';
+    emailInput.value = visitorEmail || CONTACT_EMAIL;
+    subjectInput.value = `New Homeward contact from ${name} (${phone})`;
   };
 
-  if (status === 'ACTIVATION') {
-    return (
-      <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <div className="text-center">
-          <div className="bg-blue-100 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6">
-            <svg className="w-8 h-8 text-blue-900" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 4.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-            </svg>
-          </div>
-          <h1 className="text-4xl font-bold text-gray-900 mb-4">Check Your Email</h1>
-          <p className="text-xl text-gray-600 mb-4">
-            We sent a one-time activation link to <strong>{CONTACT_EMAIL}</strong>.
-          </p>
-          <p className="text-lg text-gray-600 mb-8">
-            Open that email from FormSubmit, click <strong>Activate Form</strong>, then come back and send another test message.
-            Also check your spam folder.
-          </p>
-          <button
-            onClick={() => setStatus('')}
-            className="bg-blue-900 text-white px-8 py-3 rounded-lg text-lg font-semibold hover:bg-blue-800 transition-colors duration-200"
-          >
-            Back to Contact Form
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  if (status === 'SUCCESS') {
+  if (sent) {
     return (
       <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <div className="text-center">
@@ -119,7 +57,8 @@ export default function Contact() {
           </p>
           <button
             onClick={() => {
-              setStatus('');
+              setSent(false);
+              window.history.replaceState(null, '', '/contact');
             }}
             className="bg-blue-900 text-white px-8 py-3 rounded-lg text-lg font-semibold hover:bg-blue-800 transition-colors duration-200"
           >
@@ -144,12 +83,18 @@ export default function Contact() {
         {/* Contact Form */}
         <div className="bg-white p-8 rounded-lg shadow-md">
           <h2 className="text-2xl font-semibold text-gray-900 mb-6">Send Us a Message</h2>
-          {status === 'ERROR' && (
-            <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg">
-              <p className="text-red-800 text-sm">Oops! Something went wrong. Please try again.</p>
-            </div>
-          )}
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <form
+            action={`https://formsubmit.co/${CONTACT_EMAIL}`}
+            method="POST"
+            onSubmit={handleSubmit}
+            className="space-y-6"
+          >
+            <input type="hidden" name="_captcha" value="false" />
+            <input type="hidden" name="_template" value="table" />
+            <input type="hidden" name="_next" value={NEXT_URL} />
+            <input type="hidden" name="_subject" value="New Homeward contact" />
+            <input type="hidden" name="email" value={CONTACT_EMAIL} />
+            <input type="hidden" name="visitor_email" value="Not provided" />
             <div>
               <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-2">
                 Full Name
@@ -186,7 +131,6 @@ export default function Contact() {
               <input
                 type="email"
                 id="email"
-                name="email"
                 autoComplete="email"
                 className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 placeholder="Optional"
@@ -208,10 +152,9 @@ export default function Contact() {
 
             <button
               type="submit"
-              disabled={isLoading}
-              className="w-full bg-blue-900 text-white py-3 rounded-lg text-lg font-semibold hover:bg-blue-800 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full bg-blue-900 text-white py-3 rounded-lg text-lg font-semibold hover:bg-blue-800 transition-colors duration-200"
             >
-              {isLoading ? 'Sending...' : 'Send Message'}
+              Send Message
             </button>
           </form>
         </div>
